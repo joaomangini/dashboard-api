@@ -1,0 +1,80 @@
+// Schema do Dashboard de Métricas API
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+// ===== AUTH =====
+
+model User {
+  id                 String   @id @default(uuid())
+  email              String   @unique
+  password           String
+  name               String
+  role               Role     @default(USER)
+  hashedRefreshToken String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  metrics    Metric[]
+  dataPoints DataPoint[]
+  apiKeys    ApiKey[]
+}
+
+model ApiKey {
+  id         String    @id @default(uuid())
+  name       String
+  hashedKey  String    @unique
+  prefix     String
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ===== DOMÍNIO =====
+
+model Metric {
+  id          String   @id @default(uuid())
+  name        String
+  unit        String?  // ex: %, ms, MB, count
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  dataPoints DataPoint[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model DataPoint {
+  id        String   @id @default(uuid())
+  value     Float
+  timestamp DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  metricId String
+  metric   Metric @relation(fields: [metricId], references: [id], onDelete: Cascade)
+
+  @@index([metricId, timestamp])
+  @@index([userId])
+}
